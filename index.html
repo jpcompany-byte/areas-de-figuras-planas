@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Area Quest — Versão Completa</title>
+<style>
+  :root{
+    --bg1:#e9f5ff; --bg2:#a6d4ff; --card:#fff; --accent:#ffca3a;
+    --text:#0b2545; --rim:#0a3d62;
+    --good:#2ecc71; --bad:#ff6b6b;
+  }
+  [data-theme="dark"]{
+    --bg1:#0b1220; --bg2:#11203a; --card:#071526; --accent:#ffd166;
+    --text:#e6f0ff; --rim:#86b9ff;
+    --good:#66d19e; --bad:#ff7b8a;
+  }
+
+  /* Background quadriculado via SVG data URI */
+  body{
+    margin:0; font-family:Inter,system-ui,Arial; color:var(--text);
+    background:
+      linear-gradient(180deg, rgba(0,0,0,0.06), rgba(0,0,0,0.02)),
+      url("data:image/svg+xml;utf8,\
+      <svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'>\
+      <rect width='40' height='40' fill='%23cfeaff'/>\
+      <path d='M0 0 L0 40 M0 0 L40 0' stroke='%23bfe4ff' stroke-width='1'/>\
+      </svg>");
+    background-size:40px 40px;
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    padding:20px;
+    transition:background .4s ease;
+  }
+
+  .app{
+    width:100%; max-width:980px; margin:auto;
+    box-shadow:0 20px 60px rgba(0,0,0,0.25);
+    border-radius:18px; overflow:hidden;
+    background:linear-gradient(180deg,var(--bg1),var(--bg2));
+    transition:transform .25s ease, background .35s ease;
+  }
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 22px; background:linear-gradient(90deg,rgba(255,255,255,0.06),transparent);
+    border-bottom:2px solid rgba(255,255,255,0.06);
+  }
+  header h1{ margin:0; font-size:20px; display:flex; gap:10px; align-items:center; color:var(--rim); }
+  .controls{ display:flex; gap:10px; align-items:center; }
+
+  .small { font-size:13px; color:var(--text); opacity:0.9; }
+
+  main{ padding:18px; min-height:520px; display:flex; gap:18px; flex-wrap:wrap;
+         align-items:flex-start; justify-content:center; }
+
+  /* Left column (game area) */
+  .col-left{ flex:1 1 480px; min-width:300px; max-width:640px; }
+
+  .panel{
+    background:var(--card); color:var(--text); border-radius:14px; padding:14px;
+    box-shadow:0 8px 30px rgba(9,30,60,0.12);
+    transition:transform .25s ease, box-shadow .25s;
+  }
+
+  /* Menu card */
+  .menu-grid{ display:flex; gap:12px; flex-wrap:wrap; }
+  .mode{
+    background:linear-gradient(180deg, #fff, #f6f8ff); border-radius:12px; padding:12px;
+    min-width:160px; flex:1; cursor:pointer; border:3px solid rgba(0,0,0,0.06);
+    transition:transform .15s ease, box-shadow .15s;
+  }
+  .mode:hover{ transform:translateY(-6px); box-shadow:0 10px 30px rgba(0,0,0,0.12); }
+
+  .btn{
+    background:var(--accent); color:var(--rim); padding:12px 18px; border-radius:10px;
+    font-weight:700; cursor:pointer; border:none; font-size:16px;
+    box-shadow:0 6px 0 rgba(0,0,0,0.12);
+  }
+
+  /* HUD ruler style */
+  .hud{
+    display:flex; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px;
+    background:linear-gradient(90deg, rgba(0,0,0,0.03), transparent);
+    padding:10px 12px; border-radius:10px;
+  }
+  .stat{ font-weight:700; font-size:15px; }
+
+  /* Question */
+  .question{ font-size:20px; margin:12px 0; font-weight:700; text-shadow:0 1px 1px rgba(0,0,0,0.05); }
+
+  /* Cards area */
+  #opcoes{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; justify-content:center; }
+  .card{
+    background:linear-gradient(180deg,#ffffff,#fbfdff); border-radius:14px; padding:18px;
+    width:calc(50% - 18px); min-width:180px; box-sizing:border-box;
+    border-left:8px solid #000; cursor:pointer; box-shadow:0 10px 30px rgba(0,0,0,0.12);
+    transition:transform .18s ease, box-shadow .18s, border-color .18s ease;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+  }
+  .card:active{ transform:translateY(4px); }
+  .card .icon{ width:68px; height:68px; display:flex; align-items:center; justify-content:center;
+                border-radius:12px; background:linear-gradient(180deg, rgba(0,0,0,0.02), transparent);
+                font-size:34px; box-shadow:inset 0 1px 0 rgba(255,255,255,0.4); }
+  .card b{ font-size:18px; }
+
+  /* border colors by type */
+  .quadrado{ border-left-color:#ff6b6b; }
+  .retangulo{ border-left-color:#ff9f1c; }
+  .triangulo{ border-left-color:#2ec4b6; }
+  .circulo{ border-left-color:#3a86ff; }
+  .trapezio{ border-left-color:#8338ec; }
+  .losango{ border-left-color:#ffbe0b; }
+
+  /* scoreboard and right column */
+  .col-right{ width:320px; flex:0 0 320px; }
+  .leader{ display:flex; flex-direction:column; gap:8px; }
+  .entry{ display:flex; justify-content:space-between; padding:8px 10px; border-radius:8px;
+          background:linear-gradient(180deg, rgba(0,0,0,0.02), transparent); font-weight:700; }
+
+  footer{ padding:14px; display:flex; align-items:center; justify-content:space-between; background:transparent; border-top:1px dashed rgba(0,0,0,0.04); }
+
+  /* transitions between screens (fade) */
+  .fade{ animation:fadeIn .35s ease both; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
+
+  /* responsive tweaks */
+  @media (max-width:900px){
+    .col-right{ order:2; width:100%; flex:1 1 100%; }
+    .col-left{ order:1; }
+    .card{ width:100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app" id="app" data-theme="light">
+  <header>
+    <h1>📐 Area Quest — Master</h1>
+    <div class="controls">
+      <label class="small">Modo:</label>
+      <select id="selectMode" class="small" style="padding:6px 8px;border-radius:8px">
+        <option value="normal">Normal (25s, 3 vidas)</option>
+        <option value="practice">Prática (sem vidas)</option>
+        <option value="challenge">Desafio (15s, 2 vidas)</option>
+      </select>
+      <button id="themeBtn" class="btn" style="padding:8px 12px;font-size:14px">Dark</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT: JOGO -->
+    <div class="col-left">
+      <div class="panel fade" id="menuPanel">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div>
+            <h2 style="margin:0">Bem-vindo(a)!</h2>
+            <div class="small">Escolha o modo e pressione "Iniciar" para começar</div>
+          </div>
+          <div>
+            <button id="startBtn" class="btn">Iniciar</button>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px dashed rgba(0,0,0,0.06)"/>
+
+        <div class="menu-grid">
+          <div class="mode fade">
+            <strong>Objetivo</strong>
+            <p class="small">Treinar cálculo de áreas com respostas rápidas e divertidas.</p>
+          </div>
+          <div class="mode fade">
+            <strong>Figuras</strong>
+            <p class="small">Quadrado, Retângulo, Triângulo, Círculo, Trapézio, Losango.</p>
+          </div>
+          <div class="mode fade">
+            <strong>Fases</strong>
+            <p class="small">5 níveis com dificuldade crescente (áreas maiores e números maiores).</p>
+          </div>
+          <div class="mode fade">
+            <strong>Ranking local</strong>
+            <p class="small">Salve seu score no navegador — funcional no celular.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- GAME PANEL -->
+      <div class="panel fade" id="gamePanel" style="display:none">
+        <div class="hud">
+          <div class="stat">Pontos: <span id="pontos">0</span></div>
+          <div class="stat">Vidas: <span id="vidas">3</span></div>
+          <div class="stat">Nível: <span id="nivel">1</span></div>
+          <div class="stat">Tempo: <span id="timer">25</span>s</div>
+        </div>
+
+        <div class="question" id="pergunta">Qual figura tem a MAIOR área?</div>
+
+        <div id="opcoes"></div>
+
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:14px">
+          <button id="skipBtn" class="btn" style="background:#d3e3ff;color:var(--rim)">Pular (-5pts)</button>
+          <button id="pauseBtn" class="btn" style="background:#ffd6a5;color:var(--rim)">Pausar</button>
+        </div>
+      </div>
+
+      <!-- GAMEOVER/VITÓRIA -->
+      <div class="panel fade" id="endPanel" style="display:none;text-align:center">
+        <h2 id="endTitle">Fim</h2>
+        <p id="endMsg" class="small"></p>
+        <div style="margin:12px 0">
+          <strong>Pontuação:</strong> <span id="finalScore">0</span>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px">
+          <input id="playerName" placeholder="Seu nome (p/ ranking)" style="padding:8px 10px;border-radius:8px;border:1px solid #ddd"/>
+          <button id="saveScore" class="btn">Salvar</button>
+        </div>
+        <div style="margin-top:12px">
+          <button id="playAgain" class="btn">Jogar Novamente</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: RANKING + INFO -->
+    <div class="col-right">
+      <div class="panel fade" style="margin-bottom:12px">
+        <h3 style="margin:6px 0">Ranking Local</h3>
+        <div id="leaderboard" class="leader"></div>
+        <div style="margin-top:10px" class="small">Salvo no navegador — limpar dados limpa o ranking.</div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="clearRank" class="btn" style="background:#ff9f1c">Limpar Ranking</button>
+        </div>
+      </div>
+
+      <div class="panel fade">
+        <h3 style="margin:6px 0">Dicas Rápidas</h3>
+        <ol class="small" style="padding-left:14px;text-align:left">
+          <li>Use fórmulas: Quadrado L², Retângulo b×h, Triângulo (b×h)/2, Círculo πr²</li>
+          <li>Compare aproximadamente — círculos usam π≈3,14</li>
+          <li>Prática: no modo prática não há penalidade</li>
+        </ol>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="small">Desenvolvido por João Vianna — Area Quest (versão completa)</div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button id="darkToggle" class="btn" style="padding:8px 10px;background:#3a86ff;color:white">Modo Dark</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+/* ------------------------
+   Sons (WebAudio)
+   ------------------------ */
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playTone(freq=440, time=0.12, type='sine', gain=0.09){
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.value = gain;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + time);
+}
+
+/* ------------------------
+   Estado do Jogo
+   ------------------------ */
+let pontos=0, vidas=3, nivel=1, tempo=25, timerInterval=null;
+let mode='normal'; // normal/practice/challenge
+let playing=false;
+let gameState = null;
+
+/* DOM */
+const startBtn = document.getElementById('startBtn');
+const menuPanel = document.getElementById('menuPanel');
+const gamePanel = document.getElementById('gamePanel');
+const endPanel = document.getElementById('endPanel');
+const opcoes = document.getElementById('opcoes');
+const pontosEl = document.getElementById('pontos');
+const vidasEl = document.getElementById('vidas');
+const nivelEl = document.getElementById('nivel');
+const timerEl = document.getElementById('timer');
+const perguntaEl = document.getElementById('pergunta');
+const finalScoreEl = document.getElementById('finalScore');
+const endTitle = document.getElementById('endTitle');
+const endMsg = document.getElementById('endMsg');
+const playerName = document.getElementById('playerName');
+const saveScore = document.getElementById('saveScore');
+const playAgain = document.getElementById('playAgain');
+const leaderboard = document.getElementById('leaderboard');
+const clearRank = document.getElementById('clearRank');
+const selectMode = document.getElementById('selectMode');
+const darkToggle = document.getElementById('darkToggle');
+const skipBtn = document.getElementById('skipBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+
+const RANK_KEY = 'areaquest_ranking_v1';
+
+/* ------------------------
+   Utils e geradores
+   ------------------------ */
+function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+function quadrado(){ let l=rand(2,18); return {nome:'Quadrado', area:l*l, desc:`Lado = ${l}`, classe:'quadrado', icon: svgSquare()};}
+function retangulo(){ let b=rand(2,20), h=rand(2,18); return {nome:'Retângulo', area:b*h, desc:`${b} × ${h}`, classe:'retangulo', icon: svgRect()};}
+function triangulo(){ let b=rand(2,20), h=rand(2,18); return {nome:'Triângulo', area:(b*h)/2, desc:`Base ${b}, Altura ${h}`, classe:'triangulo', icon: svgTriangle()};}
+function circulo(){ let r=rand(2,12); return {nome:'Círculo', area:Math.PI*r*r, desc:`Raio = ${r}`, classe:'circulo', icon: svgCircle()};}
+function trapezio(){ let B=rand(6,20), b=rand(2,14), h=rand(2,12); return {nome:'Trapézio', area:((B+b)*h)/2, desc:`Bases ${B} e ${b}, Altura ${h}`, classe:'trapezio', icon: svgTrapezoid()};}
+function losango(){ let d1=rand(4,18), d2=rand(4,18); return {nome:'Losango', area:(d1*d2)/2, desc:`D1=${d1}, D2=${d2}`, classe:'losango', icon: svgDiamond()};}
+
+function svgSquare(){ return `<svg width="56" height="56" viewBox="0 0 100 100"><rect x="14" y="14" width="72" height="72" rx="6" fill="#ff6b6b"/></svg>`; }
+function svgRect(){ return `<svg width="56" height="56" viewBox="0 0 100 100"><rect x="10" y="26" width="80" height="48" rx="6" fill="#ff9f1c"/></svg>`; }
+function svgTriangle(){ return `<svg width="56" height="56" viewBox="0 0 100 100"><polygon points="50,10 90,80 10,80" fill="#2ec4b6"/></svg>`; }
+function svgCircle(){ return `<svg width="56" height="56" viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="#3a86ff"/></svg>`; }
+function svgTrapezoid(){ return `<svg width="56" height="56" viewBox="0 0 100 100"><polygon points="20,30 80,30 70,75 30,75" fill="#8338ec"/></svg>`; }
+function svgDiamond(){ return `<svg width="56" height="56" viewBox="0 0 100 100"><polygon points="50,10 85,50 50,90 15,50" fill="#ffbe0b"/></svg>`; }
+
+/* ------------------------
+   Game flow
+   ------------------------ */
+function setModeFromSelect(){
+  mode = selectMode.value;
+  if(mode==='normal'){ tempo=25; }
+  else if(mode==='practice'){ tempo=25; }
+  else if(mode==='challenge'){ tempo=15; }
+}
+selectMode.addEventListener('change', ()=> setModeFromSelect());
+
+startBtn.addEventListener('click', ()=>{
+  if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+  setModeFromSelect();
+  iniciarJogo();
+});
+
+function iniciarJogo(){
+  pontos=0; nivel=1;
+  if(mode==='normal') vidas=3;
+  else if(mode==='practice') vidas=999;
+  else if(mode==='challenge') vidas=2;
+  mostrarPainel('gamePanel');
+  updateHUD();
+  novaRodada();
+}
+
+function mostrarPainel(id){
+  menuPanel.style.display = id==='menuPanel' ? 'block':'none';
+  gamePanel.style.display = id==='gamePanel' ? 'block':'none';
+  endPanel.style.display = id==='endPanel' ? 'block':'none';
+}
+
+function updateHUD(){
+  pontosEl.innerText = pontos;
+  vidasEl.innerText = (vidas>=999 ? '∞' : vidas);
+  nivelEl.innerText = nivel;
+  timerEl.innerText = tempo;
+}
+
+/* Timer logic */
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    tempo--;
+    timerEl.innerText = tempo;
+    if(tempo<=0){ onTimeOut(); }
+  },1000);
+}
+
+function stopTimer(){
+  clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function onTimeOut(){
+  stopTimer();
+  playTone(220,0.2,'sawtooth',0.12);
+  perderVida();
+}
+
+/* Round generation */
+function novaRodada(){
+  // difficulty scaling: increase num ranges by level (optional)
+  tempo = (mode==='challenge' ? 15 : 25);
+  if(mode==='practice') tempo = 25;
+  updateHUD();
+  startTimer();
+  gerarPergunta();
+}
+
+/* Generate question and options (only maior/menor) */
+function gerarPergunta(){
+  const tipo = Math.random() < 0.5 ? 'maior' : 'menor';
+  perguntaEl.innerText = tipo==='maior' ? 'Qual figura tem a MAIOR área?' : 'Qual figura tem a MENOR área?';
+
+  // pick 3 random different figures
+  const allFns = [quadrado, retangulo, triangulo, circulo, trapezio, losango];
+  const pool = [...allFns];
+  const escolhidas = [];
+  while(escolhidas.length < 3){
+    const idx = rand(0, pool.length - 1);
+    escolhidas.push(pool.splice(idx,1)[0]());
+  }
+
+  // compute correct area
+  const areas = escolhidas.map(f => f.area);
+  let corretaArea = tipo === 'maior' ? Math.max(...areas) : Math.min(...areas);
+
+  // store game state
+  gameState = { escolhidas, tipo, corretaArea };
+
+  // render
+  opcoes.innerHTML = '';
+  escolhidas.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'card ' + f.classe;
+    div.innerHTML = `<div class="icon">${f.icon}</div><b>${f.nome}</b><div class="small">${f.desc}</div><div style="margin-top:8px;font-weight:700">Área: <i>???</i></div>`;
+    div.onclick = () => onSelect(f);
+    opcoes.appendChild(div);
+  });
+}
+
+/* handle selection */
+function approxEqual(a,b){
+  // circles are floats; compare with small tolerance
+  return Math.abs(a - b) < 0.0001;
+}
+
+function onSelect(f){
+  stopTimer();
+  const { tipo, corretaArea } = gameState;
+  let isCorrect = approxEqual(f.area, corretaArea);
+  if(isCorrect){
+    playTone(880,0.09,'sine',0.09);
+    pontos += 10 * nivel;
+    nivel++;
+    flashCard(f.classe, true);
+    updateHUD();
+    setTimeout(()=> {
+      if(nivel > 5) winGame();
+      else novaRodada();
+    }, 600);
+  } else {
+    playTone(160,0.18,'sawtooth',0.12);
+    flashCard(f.classe, false);
+    perdendo();
+  }
+}
+
+/* flash */
+function flashCard(classe, good){
+  const cards = document.querySelectorAll('.card.'+classe);
+  cards.forEach(c=>{
+    c.style.boxShadow = good ? '0 12px 40px rgba(46,204,182,0.18)' : '0 12px 40px rgba(255,107,107,0.18)';
+    setTimeout(()=> c.style.boxShadow = '', 600);
+  });
+}
+
+function perdendo(){
+  if(mode !== 'practice') vidas--;
+  else vidas = 999;
+  updateHUD();
+  if(vidas <= 0){ setTimeout(()=> gameOver(), 600); return; }
+  setTimeout(()=> novaRodada(), 600);
+}
+
+function perderVida(){ // from timeout
+  if(mode !== 'practice') vidas--;
+  updateHUD();
+  if(vidas <= 0) gameOver();
+  else novaRodada();
+}
+
+function gameOver(){
+  playTone(120,0.5,'square',0.08);
+  finalScoreEl.innerText = pontos;
+  endTitle.innerText = 'Game Over';
+  endMsg.innerText = 'Você ficou sem vidas — tente novamente!';
+  mostrarPainel('endPanel');
+  playing=false;
+}
+
+function winGame(){
+  playTone(1200,0.25,'triangle',0.12);
+  finalScoreEl.innerText = pontos;
+  endTitle.innerText = 'Vitória!';
+  endMsg.innerText = 'Você completou todos os níveis — parabéns!';
+  mostrarPainel('endPanel');
+  playing=false;
+}
+
+/* Ranking (kept) */
+function loadRanking(){
+  const raw = localStorage.getItem(RANK_KEY);
+  if(!raw) return [];
+  try{ return JSON.parse(raw); } catch(e){ return []; }
+}
+function saveRanking(arr){ localStorage.setItem(RANK_KEY, JSON.stringify(arr)); }
+function addToRanking(name, score){
+  if(!name) name = 'Jogador';
+  const arr = loadRanking();
+  arr.push({name, score, date: new Date().toISOString()});
+  arr.sort((a,b)=>b.score - a.score);
+  saveRanking(arr.slice(0,10));
+  renderRanking();
+}
+function renderRanking(){
+  const arr = loadRanking();
+  leaderboard.innerHTML = '';
+  if(arr.length === 0){ leaderboard.innerHTML = '<div class="small">Sem registros ainda.</div>'; return; }
+  arr.forEach((e,i)=>{
+    const div = document.createElement('div');
+    div.className = 'entry';
+    div.innerHTML = `<div>#${i+1} ${e.name}</div><div>${e.score}</div>`;
+    leaderboard.appendChild(div);
+  });
+}
+clearRank.addEventListener('click', ()=>{
+  if(confirm('Limpar ranking local?')){ localStorage.removeItem(RANK_KEY); renderRanking(); }
+});
+
+/* end panel actions */
+saveScore.addEventListener('click', ()=>{
+  const name = playerName.value.trim() || 'Jogador';
+  addToRanking(name, pontos);
+  playerName.value = '';
+});
+playAgain.addEventListener('click', ()=>{
+  mostrarPainel('menuPanel');
+  endPanel.style.display = 'none';
+  menuPanel.style.display = 'block';
+});
+
+/* start/pause/skip */
+skipBtn.addEventListener('click', ()=>{
+  pontos = Math.max(0, pontos - 5);
+  stopTimer();
+  novaRodada();
+});
+pauseBtn.addEventListener('click', ()=>{
+  if(timerInterval){
+    stopTimer();
+    pauseBtn.innerText = 'Resumir';
+  } else {
+    // resume with current tempo
+    startTimer();
+    pauseBtn.innerText = 'Pausar';
+  }
+});
+
+/* theme toggle */
+darkToggle.addEventListener('click', ()=>{
+  const app = document.getElementById('app');
+  const current = app.getAttribute('data-theme') || 'light';
+  app.setAttribute('data-theme', current === 'light' ? 'dark' : 'light');
+});
+
+/* helper */
+function mostrarPainel(name){
+  if(name === 'menuPanel'){ menuPanel.style.display = 'block'; gamePanel.style.display = 'none'; endPanel.style.display = 'none'; }
+  else if(name === 'gamePanel'){ menuPanel.style.display = 'none'; gamePanel.style.display = 'block'; endPanel.style.display = 'none'; }
+  else if(name === 'endPanel'){ menuPanel.style.display = 'none'; gamePanel.style.display = 'none'; endPanel.style.display = 'block'; }
+}
+
+/* initial render */
+renderRanking();
+mostrarPainel('menuPanel');
+
+/* resume audio on first touch (mobile) */
+document.body.addEventListener('touchstart', function f(){
+  if(audioCtx.state === 'suspended') audioCtx.resume();
+  document.body.removeEventListener('touchstart', f);
+}, {passive:true});
+
+</script>
+</body>
+</html>
